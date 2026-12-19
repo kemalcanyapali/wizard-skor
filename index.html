@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b1f3a">
+<title>Wizard Skor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: single column scorekeeper; one table-side card for the current hand, standings below, history last */
+:root{
+  --bg:#eef0f6; --surface:#ffffff; --ink:#1b1f3a; --muted:#5d6385; --line:#d6d9e6;
+  --accent:#3a3f9e; --brass:#a87a1f; --good:#1f7a4d; --bad:#b23a3a; --chip:#e4e6f2;
+  --display:"Alegreya SC",Georgia,serif; --body:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#10132a; --surface:#1a1e3b; --ink:#eceefa; --muted:#a3a8cc; --line:#2e3360;
+  --accent:#9aa1ff; --brass:#e0b453; --good:#5fd39a; --bad:#ff8a8a; --chip:#252a52; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#10132a; --surface:#1a1e3b; --ink:#eceefa; --muted:#a3a8cc; --line:#2e3360;
+  --accent:#9aa1ff; --brass:#e0b453; --good:#5fd39a; --bad:#ff8a8a; --chip:#252a52; color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:18px}
+header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-family:var(--display);font-weight:700;font-size:2rem;margin:0;letter-spacing:.02em;text-wrap:balance}
+h1 span{color:var(--brass)}
+h2{font-family:var(--display);font-weight:500;font-size:1.25rem;margin:0 0 10px;letter-spacing:.03em}
+.muted{color:var(--muted)}
+.small{font-size:.85rem}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:16px}
+.label{font-size:.75rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+button{font:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:10px 14px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--surface);font-weight:600;width:100%;padding:14px}
+button.primary:disabled{opacity:.45;cursor:not-allowed}
+button.ghost{background:transparent}
+button.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+input[type=text]{font:inherit;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);min-width:0}
+.row{display:flex;gap:10px;align-items:center}
+.stack{display:flex;flex-direction:column;gap:10px}
+.between{justify-content:space-between}
+.wrapflex{flex-wrap:wrap}
+.num{font-variant-numeric:tabular-nums}
+/* round header */
+.round{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
+.round .big{font-family:var(--display);font-size:2.4rem;line-height:1;font-weight:700}
+.round .big small{font-size:1rem;color:var(--muted);font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:var(--chip);font-size:.85rem}
+.pill.dealer{color:var(--brass);font-weight:600}
+.pill.ok{color:var(--good)} .pill.warn{color:var(--bad)}
+/* player rows with steppers */
+.prow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.prow:first-of-type{border-top:none}
+.pname{min-width:0;display:flex;flex-direction:column}
+.pname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:44px;height:44px;padding:0;font-size:1.3rem;line-height:1}
+.step output{min-width:2.2ch;text-align:center;font-size:1.35rem;font-weight:600}
+.forbid{color:var(--bad);font-size:.8rem}
+.pts{font-size:.85rem;font-weight:600}
+.pts.pos{color:var(--good)} .pts.neg{color:var(--bad)}
+/* standings */
+.stand{display:grid;grid-template-columns:2ch 1fr auto;gap:4px 12px;align-items:center}
+.stand .rank{color:var(--muted)}
+.stand .score{font-weight:600;font-size:1.1rem;text-align:right}
+.stand .lead{color:var(--brass)}
+/* history */
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.85rem}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted)}
+td .bt{color:var(--muted);font-size:.75rem;display:block}
+tfoot td{font-weight:700;border-bottom:none}
+.toggle{display:flex;gap:10px;align-items:flex-start}
+.toggle input{width:20px;height:20px;margin-top:2px;flex:none}
+.confirm{border-color:var(--bad)}
+.winner{text-align:center}
+.winner .big{font-family:var(--display);font-size:2rem;color:var(--brass)}
+@media (prefers-reduced-motion:no-preference){.card{transition:border-color .2s}}
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app"></div>
+
+<script>
+(function(){
+const KEY='wizard-skor-v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const score=(b,t)=>b===t?20+10*t:-10*Math.abs(b-t);
+
+function fresh(){return{stage:'setup',names:['Oyuncu 1','Oyuncu 2','Oyuncu 3','Oyuncu 4'],rule:false,dealer0:0,rounds:[],phase:'bid',bids:[],tricks:[],confirm:null}}
+let S;
+function load(d){
+  if(d&&d.stage){S=d;return}
+  try{const raw=localStorage.getItem(KEY);S=raw?JSON.parse(raw):fresh()}catch(e){S=fresh()}
+}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+
+const n=()=>S.names.length;
+const total=()=>Math.floor(60/n());
+const rnd=()=>S.rounds.length+1;
+const dealer=r=>(S.dealer0+r-1)%n();
+const order=r=>{const d=dealer(r);return Array.from({length:n()},(_,i)=>(d+1+i)%n())};
+const totals=()=>S.names.map((_,p)=>S.rounds.reduce((a,R)=>a+score(R.bids[p],R.tricks[p]),0));
+
+function startRound(){S.phase='bid';S.bids=Array(n()).fill(0);S.tricks=Array(n()).fill(0)}
+
+function render(){
+  const app=$('#app');
+  let h=`<header><h1>Wizard <span>Skor</span></h1>`;
+  if(S.stage!=='setup')h+=`<button class="ghost small" data-act="askNew">Yeni oyun</button>`;
+  h+=`</header>`;
+  if(S.confirm)h+=confirmBox();
+  if(S.stage==='setup')h+=setup();
+  else if(S.stage==='play')h+=play()+standings()+history();
+  else h+=winner()+standings()+history();
+  app.innerHTML=h;
+}
+
+function confirmBox(){
+  const msg=S.confirm==='new'?'Mevcut oyun silinsin ve yeni oyun kurulsun mu?':'Son el geri alınsın mı? Tahminler ve sonuçlar tekrar düzenlenebilir.';
+  return `<div class="card confirm stack"><div>${msg}</div><div class="row">
+    <button class="danger" data-act="${S.confirm==='new'?'doNew':'doUndo'}">Evet</button>
+    <button data-act="cancel">Vazgeç</button></div></div>`;
+}
+
+function setup(){
+  let h=`<section class="card stack"><h2>Oyuncular</h2><p class="muted small" style="margin:0">Oturma sırasına göre yaz (saat yönünde). 3–6 oyuncu.</p>`;
+  S.names.forEach((nm,i)=>{
+    h+=`<div class="row"><input type="text" id="name-${i}" data-name="${i}" value="${esc(nm)}" aria-label="Oyuncu ${i+1} adı">
+    ${S.names.length>3?`<button class="ghost" data-act="rm" data-i="${i}" aria-label="Oyuncuyu çıkar">✕</button>`:''}</div>`;
+  });
+  if(S.names.length<6)h+=`<button data-act="add">+ Oyuncu ekle</button>`;
+  h+=`</section><section class="card stack"><h2>Kurallar</h2>
+  <div class="label">İlk kağıdı dağıtan</div><div class="row wrapflex">`;
+  S.names.forEach((nm,i)=>{h+=`<button class="${S.dealer0===i?'primary':''}" style="width:auto;padding:8px 12px" data-act="d0" data-i="${i}">${esc(nm)}</button>`});
+  h+=`</div><label class="toggle" for="rule"><input type="checkbox" id="rule" ${S.rule?'checked':''}>
+  <span>Tahminlerin toplamı kart sayısına eşit olamaz<br><span class="muted small">Opsiyonel kural: en son tahmin eden (dağıtan) bu sayıyı söyleyemez.</span></span></label>
+  <p class="muted small" style="margin:0">${S.names.length} oyuncu → ${Math.floor(60/S.names.length)} el. Puan: tahmin tutarsa 20 + alınan her el için 10; tutmazsa her fark için −10.</p>
+  </section><button class="primary" data-act="start">Oyunu başlat</button>`;
+  return h;
+}
+
+function play(){
+  const r=rnd(),T=total(),d=dealer(r),ord=order(r);
+  const bidSum=S.bids.reduce((a,b)=>a+b,0),trSum=S.tricks.reduce((a,b)=>a+b,0);
+  let h=`<section class="card stack"><div class="round"><div><div class="label">El</div><div class="big num">${r}<small> / ${T}</small></div></div>
+  <div class="stack" style="align-items:flex-end;gap:6px"><span class="pill dealer">Dağıtan: ${esc(S.names[d])}</span><span class="pill">${r} kart</span></div></div>`;
+  if(S.phase==='bid'){
+    const last=ord[ord.length-1];
+    const othersSum=bidSum-S.bids[last];
+    const forbidden=S.rule?r-othersSum:null;
+    const bad=S.rule&&bidSum===r;
+    h+=`<div class="row between"><h2 style="margin:0">Tahminler</h2><span class="pill ${bidSum===r?'warn':''} num">Toplam ${bidSum} / ${r}${bidSum>r?' · fazla':bidSum<r?' · eksik':' · eşit'}</span></div><div>`;
+    ord.forEach((p,i)=>{
+      const isLast=p===last;
+      h+=`<div class="prow"><div class="pname"><b>${esc(S.names[p])}</b><span class="muted small">${i+1}. tahmin${isLast?' (dağıtan)':''}</span>
+      ${isLast&&S.rule&&forbidden>=0&&forbidden<=r?`<span class="forbid">${forbidden} diyemez</span>`:''}</div>
+      ${stepper('bid',p,S.bids[p],r)}</div>`;
+    });
+    h+=`</div>${bad?`<div class="pill warn">Kurala göre toplam ${r} olamaz; dağıtanın tahminini değiştir.</div>`:''}
+    <button class="primary" data-act="toTricks" ${bad?'disabled':''}>Tahminleri kaydet, eli oyna</button>`;
+  }else{
+    const ok=trSum===r;
+    h+=`<div class="row between"><h2 style="margin:0">Alınan eller</h2><span class="pill ${ok?'ok':'warn'} num">Toplam ${trSum} / ${r}</span></div><div>`;
+    ord.forEach(p=>{
+      const pts=score(S.bids[p],S.tricks[p]);
+      h+=`<div class="prow"><div class="pname"><b>${esc(S.names[p])}</b><span class="small"><span class="muted">Tahmin ${S.bids[p]}</span> · <span class="pts ${pts>=0?'pos':'neg'} num">${pts>0?'+':''}${pts}</span></span></div>
+      ${stepper('trick',p,S.tricks[p],r)}</div>`;
+    });
+    h+=`</div>${ok?'':`<div class="muted small">Alınan ellerin toplamı ${r} olmalı.</div>`}
+    <div class="row"><button class="ghost" data-act="backBid" style="flex:none">← Tahminler</button>
+    <button class="primary" data-act="finish" ${ok?'':'disabled'}>Eli bitir</button></div>`;
+  }
+  h+=`</section>`;
+  return h;
+}
+
+function stepper(kind,p,v,max){
+  return `<div class="step"><button data-act="dec" data-k="${kind}" data-p="${p}" ${v<=0?'disabled':''} aria-label="Azalt">−</button>
+  <output class="num" aria-live="polite">${v}</output>
+  <button data-act="inc" data-k="${kind}" data-p="${p}" ${v>=max?'disabled':''} aria-label="Artır">+</button></div>`;
+}
+
+function standings(){
+  const t=totals(),idx=t.map((v,i)=>i).sort((a,b)=>t[b]-t[a]);
+  const top=t[idx[0]];
+  let h=`<section class="card"><div class="row between"><h2>Sıralama</h2>${S.rounds.length?`<button class="ghost small" data-act="askUndo">Son eli geri al</button>`:''}</div><div class="stand">`;
+  idx.forEach((p,k)=>{
+    const lead=S.rounds.length&&t[p]===top;
+    h+=`<span class="rank num">${k+1}</span><span class="${lead?'lead':''}">${esc(S.names[p])}${lead?' ★':''}</span><span class="score num ${lead?'lead':''}">${t[p]}</span>`;
+  });
+  return h+`</div></section>`;
+}
+
+function history(){
+  if(!S.rounds.length)return `<section class="card muted small">Bitirilen eller burada tablo olarak görünecek: her hücrede tahmin/alınan ve puan.</section>`;
+  let h=`<section class="card"><h2>Eller</h2><div class="tbl"><table><thead><tr><th>El</th>`;
+  S.names.forEach(nm=>h+=`<th>${esc(nm)}</th>`);
+  h+=`</tr></thead><tbody>`;
+  S.rounds.forEach((R,i)=>{
+    h+=`<tr><td class="num">${i+1}</td>`;
+    S.names.forEach((_,p)=>{const s=score(R.bids[p],R.tricks[p]);
+      h+=`<td class="num"><span class="pts ${s>=0?'pos':'neg'}">${s>0?'+':''}${s}</span><span class="bt">${R.bids[p]}/${R.tricks[p]}</span></td>`});
+    h+=`</tr>`;
+  });
+  h+=`</tbody><tfoot><tr><td>Toplam</td>`;
+  totals().forEach(v=>h+=`<td class="num">${v}</td>`);
+  return h+`</tr></tfoot></table></div></section>`;
+}
+
+function winner(){
+  const t=totals(),top=Math.max(...t),w=S.names.filter((_,i)=>t[i]===top);
+  return `<section class="card winner stack"><div class="label">Oyun bitti</div><div class="big">${w.map(esc).join(' & ')}</div><div class="muted num">${top} puan</div>
+  <button class="primary" data-act="rematch">Aynı oyuncularla yeniden</button></section>`;
+}
+
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button[data-act]');if(!b||b.disabled)return;
+  const a=b.dataset.act,i=+b.dataset.i,p=+b.dataset.p;
+  switch(a){
+    case 'add':S.names.push('Oyuncu '+(S.names.length+1));break;
+    case 'rm':S.names.splice(i,1);if(S.dealer0>=S.names.length)S.dealer0=0;break;
+    case 'd0':S.dealer0=i;break;
+    case 'start':
+      S.names=S.names.map((x,k)=>x.trim()||('Oyuncu '+(k+1)));
+      S.rule=$('#rule').checked;S.stage='play';S.rounds=[];startRound();break;
+    case 'inc':case 'dec':{
+      const arr=b.dataset.k==='bid'?S.bids:S.tricks,d=a==='inc'?1:-1;
+      arr[p]=Math.max(0,Math.min(rnd(),arr[p]+d));break;}
+    case 'toTricks':S.phase='trick';S.tricks=S.bids.slice();break;
+    case 'backBid':S.phase='bid';break;
+    case 'finish':
+      S.rounds.push({bids:S.bids.slice(),tricks:S.tricks.slice()});
+      if(S.rounds.length>=total())S.stage='done';else startRound();break;
+    case 'askNew':S.confirm='new';break;
+    case 'askUndo':S.confirm='undo';break;
+    case 'cancel':S.confirm=null;break;
+    case 'doNew':{const keep=S.names;S=fresh();S.names=keep;break;}
+    case 'doUndo':{const R=S.rounds.pop();S.stage='play';S.phase='trick';S.bids=R.bids;S.tricks=R.tricks;S.confirm=null;break;}
+    case 'rematch':S.stage='play';S.rounds=[];S.dealer0=(S.dealer0+1)%n();startRound();break;
+  }
+  save();render();
+});
+document.addEventListener('input',e=>{
+  const t=e.target;
+  if(t.dataset&&t.dataset.name!==undefined){S.names[+t.dataset.name]=t.value;save()}
+  if(t.id==='rule'){S.rule=t.checked;save()}
+});
+
+function start(d){load(d&&d.stage?d:null);render()}
+window.claude?.hot?.snapshot?.(()=>S);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+})();
+</script>
+</body>
+</html>
